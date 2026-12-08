@@ -71,7 +71,18 @@ describe("显示宽度与 L2 告警", () => {
     const result = valid("feat: 修複登錄問題 yyds");
     expect(result.valid).toBe(true);
     const warnings = (result as { warnings?: string[] }).warnings?.join(" ");
-    expect(warnings).toContain("[E4]");
+    expect(warnings).toContain('[E4] 疑似出现繁体字（"複"）');
+    expect(warnings).toContain("[E4] 疑似使用网络用语");
+  });
+
+  test("E4：简繁同形的字与英文不触发繁体字告警", () => {
+    const result = valid(
+      "docs: 更新智能体协作车间运营平台建设方案汇报材料 docs readme",
+    );
+    const warnings =
+      (result as { warnings?: string[] }).warnings?.join(" ") ?? "";
+    expect(result.valid).toBe(true);
+    expect(warnings).not.toContain("疑似出现繁体字");
   });
 });
 

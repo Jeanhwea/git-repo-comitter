@@ -223,10 +223,13 @@ export function validateBody(
       );
     }
   }
-  const traditionalLine = lines.find((line) => TRADITIONAL_CHARS.test(line));
-  if (traditionalLine) {
+  // 只回显命中的繁体字，不回显整行：行内英文与简繁同形字并非告警对象。
+  const traditionalMatch = lines
+    .map((line) => line.match(TRADITIONAL_CHARS)?.[0])
+    .find((matched) => matched !== undefined);
+  if (traditionalMatch) {
     warnings.push(
-      `[E4] 疑似出现繁体字（"${snippet(traditionalLine)}"），输出语言应为简体中文`,
+      `[E4] 疑似出现繁体字（"${traditionalMatch}"），输出语言应为简体中文`,
     );
   }
   const slangLine = lines.find((line) => SLANG.test(line));

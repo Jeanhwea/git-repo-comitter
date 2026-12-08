@@ -49,8 +49,13 @@ export const TRANSLATED_IDENTIFIER =
   /[\u4e00-\u9fff][A-Za-z][A-Za-z0-9]*[\u4e00-\u9fff]/;
 export const TRANSLATED_PATH = /[\u4e00-\u9fff]+\/[\u4e00-\u9fff]+/;
 
-/** E4：繁体常用字与网络用语（L2 告警，不拦截）。 */
-export const TRADITIONAL_CHARS = /[複實體網頁檔案檢視錄據點樣萬與優聯繫]/;
+/**
+ * E4：繁体常用字与网络用语（L2 告警，不拦截）。
+ *
+ * 只收录与简体字形不同的繁体字；简繁同形的字（如「案」）不是繁体字，
+ * 英文与数字也不在该字符表内，均不应触发此告警。
+ */
+export const TRADITIONAL_CHARS = /[複實體網頁檔檢視錄據點樣萬與優聯繫]/;
 export const SLANG = /(?:yyds|u1s1|awsl|绝绝子|家人们|栓Q)/i;
 export const HALF_WIDTH_IN_CJK = /[\u4e00-\u9fff][,.!?][\u4e00-\u9fff]/;
 
