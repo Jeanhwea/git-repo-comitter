@@ -19,6 +19,8 @@ export interface AppConfig {
   timeoutMs?: number;
   /** SDK 内部重试次数；默认 0，避免与项目自己的限流退避叠加成双重重试。 */
   maxRetries?: number;
+  /** 项目级传输退避重试次数（429/5xx/超时共用）；缺省取 shared/limits 的默认值。 */
+  rateLimitRetries?: number;
 }
 
 /**
@@ -31,4 +33,5 @@ export interface UserConfig {
   llm?: Partial<LLMConfig>;
   timeoutMs?: number;
   maxRetries?: number;
+  rateLimitRetries?: number;
 }

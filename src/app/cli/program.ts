@@ -78,6 +78,26 @@ interface CliOptions {
   verbose?: boolean;
   debug?: boolean;
   trace?: boolean;
+  // commander 把 <value> 解析为字符串；正整数校验后转成 number 传给下游。
+  timeoutMs?: string;
+  retries?: string;
+}
+
+/**
+ * 解析正整数型 CLI 选项；未传返回 undefined，非法值走统一错误出口。
+ * @param raw - commander 传入的原始字符串。
+ * @param flag - 选项名，用于错误提示。
+ */
+function parsePositiveInt(
+  raw: string | undefined,
+  flag: string,
+): number | undefined {
+  if (raw === undefined) return undefined;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new CliError(`${flag} 必须是正整数，收到：${raw}`, "UNKNOWN");
+  }
+  return value;
 }
 
 function applyLogLevel(options: CliOptions): void {
@@ -107,7 +127,15 @@ export function createProgram(): Command {
     .option("--no-review", "跳过提交前的新增文件审查门禁（Q4）")
     .option("-V, --verbose", "输出详细进度日志（debug 级别）")
     .option("--debug", "同 --verbose，输出 debug 级别日志")
-    .option("--trace", "输出最详细的追踪日志（trace 级别）");
+    .option("--trace", "输出最详细的追踪日志（trace 级别）")
+    .option(
+      "--timeout-ms <毫秒>",
+      "单次 LLM 请求超时（毫秒，默认 600000 即 10 分钟）",
+    )
+    .option(
+      "--retries <次数>",
+      "传输层退避重试次数，作用于 429/5xx/超时（默认 5）",
+    );
 
   // 所有子命令共用：init 也能输出 debug/trace 日志。
   program.hook("preAction", (thisCommand) => {
@@ -122,11 +150,23 @@ export function createProgram(): Command {
     });
 
   program.action((options: CliOptions) => {
+    // 非法数值走统一错误出口；runCommit 的参数对象只在显式传参时追加字段，
+    // 保持未传选项时的既有调用形状（现有测试按精确对象断言）。
+    let timeoutMs: number | undefined;
+    let retries: number | undefined;
+    try {
+      timeoutMs = parsePositiveInt(options.timeoutMs, "--timeout-ms");
+      retries = parsePositiveInt(options.retries, "--retries");
+    } catch (err) {
+      handleCliError(err);
+    }
     // 负向选项在此反转成正向的 noVerify，交给下游透传到 git commit（F09）。
     runCommit({
       stagedOnly: options.stagedOnly ?? false,
       noVerify: options.verify === false,
       review: options.review !== false,
+      ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+      ...(retries !== undefined ? { rateLimitRetries: retries } : {}),
     }).catch(handleCliError);
   });
 

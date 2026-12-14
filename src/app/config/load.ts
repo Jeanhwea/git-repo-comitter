@@ -7,7 +7,7 @@
  */
 import { question } from "@/app/cli/input";
 import { DEFAULT_CONFIG, clampLlm, resolveConfig } from "@/config/loader";
-import type { AppConfig } from "@/config/types";
+import type { AppConfig, UserConfig } from "@/config/types";
 import { loadUserConfigFile, saveUserConfig } from "@/config/user-file";
 
 /**
@@ -49,9 +49,12 @@ async function offerRepair(userValue: number, limit: number): Promise<void> {
  * CLI 专用配置装载：读取 ~/.grc/config.json，对超限项告警并交互式修复输出额度。
  *
  * 与库路径的区别仅在于「允许副作用」：读全局文件、终端告警与提问都发生在这里。
+ * @param overrides - CLI 选项覆盖值（--timeout-ms / --retries），优先级高于配置文件。
  * @throws 不抛配置相关错误；缺失字段由后续流程按错误码处理。
  */
-export async function loadCliConfig(): Promise<AppConfig> {
+export async function loadCliConfig(
+  overrides: Partial<Pick<UserConfig, "timeoutMs" | "rateLimitRetries">> = {},
+): Promise<AppConfig> {
   const userConfig = loadUserConfigFile();
   const { outputExceeded, inputExceeded } = clampLlm(userConfig.llm);
 
@@ -65,5 +68,14 @@ export async function loadCliConfig(): Promise<AppConfig> {
   }
 
   // resolveConfig 会再 clamp 一次（收敛幂等），返回收敛后的完整配置。
-  return resolveConfig(userConfig);
+  // CLI 覆盖值最后合并，优先级高于配置文件；undefined 字段不会覆盖默认值。
+  return resolveConfig({
+    ...userConfig,
+    ...(overrides.timeoutMs !== undefined
+      ? { timeoutMs: overrides.timeoutMs }
+      : {}),
+    ...(overrides.rateLimitRetries !== undefined
+      ? { rateLimitRetries: overrides.rateLimitRetries }
+      : {}),
+  });
 }
