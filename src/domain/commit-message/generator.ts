@@ -10,17 +10,19 @@ import {
   commitMessagePrompt,
   commitMessageRepairHint,
 } from "@/prompts";
+import { type CommitInput, normalizeCommitInput } from "@/shared/commit-input";
 
-import { validateCommitMessage } from "./checker";
+import { createImageAwareValidator } from "./image-guard";
 
 export async function generateCommitMessage(
-  diff: string,
+  input: string | CommitInput,
   config: AppConfig,
 ): Promise<string> {
-  const messages = buildMessages(commitMessagePrompt, diff);
+  const commitInput = normalizeCommitInput(input);
+  const messages = buildMessages(commitMessagePrompt, commitInput);
   return callWithValidation(config, messages, {
     label: "提交信息",
-    validate: validateCommitMessage,
+    validate: createImageAwareValidator(commitInput.imageChanges),
     repairHint: commitMessageRepairHint,
   });
 }

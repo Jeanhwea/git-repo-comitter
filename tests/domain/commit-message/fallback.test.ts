@@ -28,7 +28,12 @@ vi.mock("@/domain/commit-message/checker", async (importOriginal) => {
   };
 });
 
-import type { ChangeSet, FileChange, ChangeStatus } from "@/infra/git/changes";
+import {
+  type ChangeSet,
+  type FileChange,
+  type ChangeStatus,
+  isImagePath,
+} from "@/infra/git/changes";
 import { MAX_HEADER_LENGTH } from "@/shared/commit-limits";
 import { GrcError } from "@/shared/errors";
 import { validateCommitMessage } from "@/domain/commit-message/checker";
@@ -63,6 +68,7 @@ function changeSet(items: FileChange[]): ChangeSet {
     files: items,
     newFiles: items.filter((f) => f.status === "added"),
     binaryFiles: items.filter((f) => f.isBinary),
+    imageFiles: items.filter((f) => isImagePath(f.path)),
     hasStagedChanges: items.length > 0,
     hasUnstagedChanges: false,
   };
@@ -94,6 +100,48 @@ describe("generateFallbackMessage", () => {
   test("空变更产出合规消息", () => {
     probe.mode = "real";
     assertCompliant(generateFallbackMessage(changeSet([])));
+  });
+
+  test("纯图片修改生成可定位到文件的消息，不降级为无实质变更", () => {
+    probe.mode = "real";
+    const items: FileChange[] = [
+      {
+        path: "public/images/banner.png",
+        status: "modified",
+        isBinary: true,
+        additions: 0,
+        deletions: 0,
+      },
+      {
+        path: "public/images/logo.svg",
+        status: "modified",
+        isBinary: false,
+        additions: 12,
+        deletions: 3,
+      },
+    ];
+    const message = generateFallbackMessage(changeSet(items));
+    expect(message).not.toContain("无实质变更");
+    expect(message).toContain("public/images/banner.png [图片]");
+    expect(message).toContain("public/images/logo.svg [图片]");
+    assertCompliant(message);
+  });
+
+  test("仅删除一张图片也生成带文件名的删除语义消息", () => {
+    probe.mode = "real";
+    const items: FileChange[] = [
+      {
+        path: "public/images/old-banner.png",
+        status: "deleted",
+        isBinary: true,
+        additions: 0,
+        deletions: 0,
+      },
+    ];
+    const message = generateFallbackMessage(changeSet(items));
+    expect(message).not.toContain("无实质变更");
+    expect(message).toContain("public/images/old-banner.png [图片]");
+    assertCompliant(message);
   });
 
   test("重命名与子模块变更进入正文并产出合规消息", () => {

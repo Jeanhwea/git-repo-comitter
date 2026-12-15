@@ -9,6 +9,7 @@
  *
  * 本文件只做公共 API 的汇总导出，实现按职责拆到 ./changes/ 子模块：
  * - types.ts       共享类型模型（ChangeStatus / FileChange / ChangeSet ...）
+ * - image.ts       图片资源扩展名识别（I10）
  * - staged-stats.ts --raw / --numstat 解析层
  * - change-set.ts  变更集组装与 hasStagedChanges / hasUnstagedChanges
  * - new-files.ts   新内容清单与 readNewFileContents
@@ -25,3 +26,5 @@ export {
 } from "./changes/change-set";
 
 export { readNewFileContents } from "./changes/new-files";
+
+export { isImagePath } from "./changes/image";

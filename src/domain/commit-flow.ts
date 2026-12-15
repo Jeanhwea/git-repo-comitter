@@ -16,7 +16,7 @@
  *
  * 保持 executeCommit 与类型的导出签名不变，调用方零改动。
  */
-import { getStagedDiff } from "@/infra/git/diff";
+import { getStagedCommitInput } from "@/infra/git/diff";
 import { isGitRepo } from "@/infra/git/repo";
 import { GrcError } from "@/shared/errors";
 import { emitProgress, setProgressSink } from "@/shared/progress";
@@ -81,11 +81,15 @@ export async function executeCommit(
       log.debug("apiKey 为空，跳过依赖 LLM 的审查门禁");
     }
 
-    const diff = await measure(
-      "提取暂存 diff",
-      () => getStagedDiff(repoPath).trim() || null,
+    const commitInput = await measure("提取暂存输入", () =>
+      getStagedCommitInput(repoPath),
     );
-    if (!diff) {
+    // NO_CHANGES 仅在变更集真正为空时成立：纯图片改动虽无文本 hunk，
+    // 但图片地址清单非空，必须继续生成而不是跳过（I10）。
+    if (
+      commitInput.diff.trim() === "" &&
+      commitInput.imageChanges.length === 0
+    ) {
       const detail = "没有可提交的变更。";
       log.debug(detail);
       return {
@@ -95,7 +99,9 @@ export async function executeCommit(
         elapsedMs: performance.now() - startTime,
       };
     }
-    log.trace(`暂存 diff 提取完成，长度 ${diff.length} 字符`);
+    log.trace(
+      `暂存输入提取完成：diff ${commitInput.diff.length} 字符，图片 ${commitInput.imageChanges.length} 项`,
+    );
 
     emitProgress("正在生成提交信息...\n");
     let message: string;
@@ -108,7 +114,11 @@ export async function executeCommit(
       );
       isFallback = true;
     } else {
-      const generated = await generateWithFallback(diff, config, repoPath);
+      const generated = await generateWithFallback(
+        commitInput,
+        config,
+        repoPath,
+      );
       message = generated.message;
       batchCount = generated.batchCount;
       isFallback = generated.isFallback;

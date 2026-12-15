@@ -7,7 +7,11 @@
  */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import { getStagedChangeSet, readNewFileContents } from "@/infra/git/changes";
+import {
+  getStagedChangeSet,
+  isImagePath,
+  readNewFileContents,
+} from "@/infra/git/changes";
 import { setGitExecutor, type GitExecOptions } from "@/infra/git/executor";
 
 type Responder = (args: string[], opts?: GitExecOptions) => string;
@@ -130,6 +134,33 @@ describe("getStagedChangeSet 采集建模", () => {
     expect(set.submoduleFiles.map((f) => f.path)).toEqual(["vendor/lib"]);
     // 二进制仍按 numstat 的 "-" 判定，与子模块分开。
     expect(set.binaryFiles.map((f) => f.path)).toEqual(["assets/logo.png"]);
+  });
+
+  test("图片资源按扩展名进入 imageFiles（含文本形态的 svg）", () => {
+    useGit({
+      raw: () =>
+        rawEntry("100644", "100644", "M", ["public/images/banner.PNG"]) +
+        rawEntry("100644", "100644", "M", ["public/images/logo.svg"]) +
+        rawEntry("100644", "100644", "M", ["docs/readme.md"]) +
+        rawEntry("100644", "100644", "A", ["assets/archive.zip"]),
+      numstat: () =>
+        numstatEntry("-", "-", ["public/images/banner.PNG"]) +
+        numstatEntry("12", "3", ["public/images/logo.svg"]) +
+        numstatEntry("2", "1", ["docs/readme.md"]) +
+        numstatEntry("-", "-", ["assets/archive.zip"]),
+    });
+
+    const set = getStagedChangeSet();
+    expect(set.imageFiles.map((f) => f.path)).toEqual([
+      "public/images/banner.PNG",
+      "public/images/logo.svg",
+    ]);
+    // 非图片二进制仍只进 binaryFiles，不进图片清单。
+    expect(set.binaryFiles.map((f) => f.path)).toEqual([
+      "public/images/banner.PNG",
+      "assets/archive.zip",
+    ]);
+    expect(isImagePath("docs/readme.md")).toBe(false);
   });
 
   test("无暂存变更时返回空集合与 hasStagedChanges=false", () => {

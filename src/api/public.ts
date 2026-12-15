@@ -16,6 +16,7 @@ export {
   generateCommitMessageBatched,
   type BatchResult,
 } from "@/domain/commit-message/batch";
+export type { CommitInput, ImageChange } from "@/shared/commit-input";
 export { GrcError, type GrcErrorCode } from "@/shared/errors";
 export {
   setLogLevel,

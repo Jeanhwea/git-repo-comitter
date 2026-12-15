@@ -7,7 +7,8 @@
  */
 
 /** 包裹层使用的标记名。 */
-const WRAPPER_TAGS = "diff|diff_part|draft|drafts|file|new_files|notice";
+const WRAPPER_TAGS =
+  "diff|diff_part|draft|drafts|file|new_files|notice|image_changes";
 
 /**
  * 转义正文中的包裹标记，防止数据闭合外层标记。
