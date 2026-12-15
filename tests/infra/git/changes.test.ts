@@ -163,6 +163,19 @@ describe("getStagedChangeSet 采集建模", () => {
     expect(isImagePath("docs/readme.md")).toBe(false);
   });
 
+  test("isImagePath 边界：目录名带点、无扩展名、结尾点均不误判", () => {
+    // 扩展名集合内的大小写与常见形态。
+    expect(isImagePath("a/b/icon.WebP")).toBe(true);
+    expect(isImagePath("logo.svg")).toBe(true);
+    // 目录名带点但文件无扩展名，不能按目录后缀误判。
+    expect(isImagePath("assets.v2/logo")).toBe(false);
+    // 无扩展名与结尾点。
+    expect(isImagePath("docs/readme")).toBe(false);
+    expect(isImagePath("docs/banner.")).toBe(false);
+    // 非图片扩展名。
+    expect(isImagePath("assets/archive.zip")).toBe(false);
+  });
+
   test("无暂存变更时返回空集合与 hasStagedChanges=false", () => {
     useGit({ raw: () => "", numstat: () => "" });
     const set = getStagedChangeSet();

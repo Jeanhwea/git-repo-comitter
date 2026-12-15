@@ -81,7 +81,6 @@ export async function generateCommitMessageBatched(
 ): Promise<BatchResult> {
   const commitInput = normalizeCommitInput(input);
   const { diff, imageChanges } = commitInput;
-  const validate = createImageAwareValidator(imageChanges);
   const limit = effectiveLimit(config, commitMessagePrompt.system);
   const diffTokens = estimateTokens(diff);
   log.debug(`开始生成：diff 约 ${diffTokens} tokens，单批上限 ${limit} tokens`);
@@ -146,7 +145,7 @@ export async function generateCommitMessageBatched(
   });
   const message = await callWithValidation(config, messages, {
     label: "合并信息",
-    validate,
+    validate: createImageAwareValidator(imageChanges),
     repairHint: commitMessageRepairHint,
   });
   return { message, batchCount: batches.length };

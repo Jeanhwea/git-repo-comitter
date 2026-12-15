@@ -41,14 +41,26 @@ export function wrapImageChanges(imageChanges: ImageChange[]): string {
 }
 
 /**
+ * 把图片清单段拼到主块之后；没有图片改动时原样返回，不污染 user 消息。
+ * @param block - 已包裹好的主内容块（diff / diff_part / drafts）。
+ * @param imageChanges - 图片变更清单。
+ */
+function appendImageChanges(
+  block: string,
+  imageChanges: ImageChange[],
+): string {
+  const imageBlock = wrapImageChanges(imageChanges);
+  return imageBlock ? `${block}\n\n${imageBlock}` : block;
+}
+
+/**
  * 包裹完整 diff，并附上图片地址清单（若存在）。
  * @param input - 完整 diff 文本，或含图片清单的结构化输入。
  */
 export const wrapDiff = (input: string | CommitInput): string => {
   const { diff, imageChanges } = normalizeCommitInput(input);
   const diffBlock = `<diff>\n${escapeXmlText(diff)}\n</diff>`;
-  const imageBlock = wrapImageChanges(imageChanges);
-  return imageBlock ? `${diffBlock}\n\n${imageBlock}` : diffBlock;
+  return appendImageChanges(diffBlock, imageChanges);
 };
 
 /**
@@ -59,8 +71,7 @@ export const wrapDiff = (input: string | CommitInput): string => {
 export const wrapPartialDiff = (input: string | CommitInput): string => {
   const { diff, imageChanges } = normalizeCommitInput(input);
   const diffBlock = `<diff_part>\n${escapeXmlText(diff)}\n</diff_part>`;
-  const imageBlock = wrapImageChanges(imageChanges);
-  return imageBlock ? `${diffBlock}\n\n${imageBlock}` : diffBlock;
+  return appendImageChanges(diffBlock, imageChanges);
 };
 
 /**
@@ -84,10 +95,7 @@ export interface MergeDraftsInput {
  */
 export const wrapDraftsForMerge = (input: MergeDraftsInput): string => {
   const { drafts, omittedDrafts, imageChanges = [] } = input;
-  let result = wrapDraftList(drafts, omittedDrafts);
-  const imageBlock = wrapImageChanges(imageChanges);
-  if (imageBlock) result += `\n\n${imageBlock}`;
-  return result;
+  return appendImageChanges(wrapDraftList(drafts, omittedDrafts), imageChanges);
 };
 
 /**

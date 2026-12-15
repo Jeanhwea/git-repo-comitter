@@ -36,8 +36,15 @@ function referencesImage(
   imageChanges: ImageChange[],
 ): boolean {
   return imageChanges.some((change) => {
-    const fileName = change.path.split("/").pop() ?? change.path;
-    return message.includes(change.path) || message.includes(fileName);
+    // 重命名时新旧路径都算可定位：模型按「oldPath → newPath」描述时，
+    // 只写旧文件名同样是在指认这张图片，不应误拒重试。
+    const paths = change.oldPath
+      ? [change.path, change.oldPath]
+      : [change.path];
+    return paths.some((path) => {
+      const fileName = path.split("/").pop() ?? path;
+      return message.includes(path) || message.includes(fileName);
+    });
   });
 }
 
