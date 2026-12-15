@@ -38,6 +38,11 @@ export interface ChangeSet {
   submoduleFiles: FileChange[];
   /** 二进制文件（isBinary === true），diff 中需被排除。 */
   binaryFiles: FileChange[];
+  /**
+   * 图片资源改动（按扩展名识别，含文本形态的 svg）。
+   * 即便没有文本 hunk 也必须作为必要输入交给 AI（I10）。
+   */
+  imageFiles: FileChange[];
   /** 暂存区是否已有变更。 */
   hasStagedChanges: boolean;
   /** 是否还有未暂存的变更（含未跟踪的新文件），需要 git add 才会进入提交。 */

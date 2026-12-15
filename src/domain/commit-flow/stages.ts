@@ -15,6 +15,7 @@ import {
   readNewFileContents,
 } from "@/infra/git/changes";
 import { gitAddAll, gitCommit } from "@/infra/git/repo";
+import type { CommitInput } from "@/shared/commit-input";
 import { GrcError } from "@/shared/errors";
 import { createLogger } from "@/shared/logger";
 import { emitProgress } from "@/shared/progress";
@@ -146,19 +147,19 @@ export interface GeneratedMessage {
 
 /**
  * 走 LLM 生成提交消息，失败时按错误码决定是否降级兜底。
- * @param diff - 已提取的暂存 diff。
+ * @param input - 已提取的暂存输入（文本 diff + 图片地址清单，I10）。
  * @param config - 应用配置。
  * @param repoPath - 目标仓库路径，供兜底采集变更集。
  * @returns 消息、批次数与是否走了兜底。
  */
 export async function generateWithFallback(
-  diff: string,
+  input: CommitInput,
   config: CommitRequest["config"],
   repoPath: string | undefined,
 ): Promise<GeneratedMessage & { isFallback: boolean }> {
   try {
     const result = await measure("生成提交信息", () =>
-      generateCommitMessageBatched(diff, config),
+      generateCommitMessageBatched(input, config),
     );
     return {
       message: result.message,
