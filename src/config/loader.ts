@@ -13,7 +13,6 @@
  */
 import {
   LLM_DEFAULT_MAX_RETRIES,
-  LLM_DEFAULT_RATE_LIMIT_RETRIES,
   LLM_DEFAULT_TIMEOUT_MS,
 } from "@/shared/limits";
 
@@ -30,7 +29,6 @@ export const DEFAULT_CONFIG: AppConfig = {
   endpoint: "https://api.openai.com/v1",
   timeoutMs: LLM_DEFAULT_TIMEOUT_MS,
   maxRetries: LLM_DEFAULT_MAX_RETRIES,
-  rateLimitRetries: LLM_DEFAULT_RATE_LIMIT_RETRIES,
 };
 
 /** 返回一份内置默认配置的深拷贝，供调用方在其基础上覆盖字段。 */

@@ -40,9 +40,3 @@ export const LLM_DEFAULT_TIMEOUT_MS = 600_000;
 
 /** SDK 内部重试次数设为 0，限流/5xx/超时统一由 infra/llm/retry 的退避循环处理。 */
 export const LLM_DEFAULT_MAX_RETRIES = 0;
-
-/**
- * 项目级传输退避重试次数（429 / 5xx / 超时共用），独立于 SDK 的 maxRetries。
- * 默认 5 次：配合指数退避 1/2/4/8/8s，既能扛瞬时故障，最坏累计等待也仅约 23s（I09）。
- */
-export const LLM_DEFAULT_RATE_LIMIT_RETRIES = 5;

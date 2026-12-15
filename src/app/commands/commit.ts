@@ -20,15 +20,10 @@ export interface CommitOptions {
   review?: boolean;
   /** CLI --timeout-ms 覆盖值（毫秒）。 */
   timeoutMs?: number;
-  /** CLI --retries 覆盖值，映射为项目级传输退避重试次数。 */
-  rateLimitRetries?: number;
 }
 
 export async function runCommit(options: CommitOptions = {}): Promise<void> {
-  const config = await loadCliConfig({
-    timeoutMs: options.timeoutMs,
-    rateLimitRetries: options.rateLimitRetries,
-  });
+  const config = await loadCliConfig({ timeoutMs: options.timeoutMs });
   log.trace("已加载配置", {
     endpoint: config.endpoint,
     model: config.llm.model,

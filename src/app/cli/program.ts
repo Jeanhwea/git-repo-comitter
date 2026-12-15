@@ -80,7 +80,6 @@ interface CliOptions {
   trace?: boolean;
   // commander 把 <value> 解析为字符串；正整数校验后转成 number 传给下游。
   timeoutMs?: string;
-  retries?: string;
 }
 
 /**
@@ -131,10 +130,6 @@ export function createProgram(): Command {
     .option(
       "--timeout-ms <毫秒>",
       "单次 LLM 请求超时（毫秒，默认 600000 即 10 分钟）",
-    )
-    .option(
-      "--retries <次数>",
-      "传输层退避重试次数，作用于 429/5xx/超时（默认 5）",
     );
 
   // 所有子命令共用：init 也能输出 debug/trace 日志。
@@ -153,10 +148,8 @@ export function createProgram(): Command {
     // 非法数值走统一错误出口；runCommit 的参数对象只在显式传参时追加字段，
     // 保持未传选项时的既有调用形状（现有测试按精确对象断言）。
     let timeoutMs: number | undefined;
-    let retries: number | undefined;
     try {
       timeoutMs = parsePositiveInt(options.timeoutMs, "--timeout-ms");
-      retries = parsePositiveInt(options.retries, "--retries");
     } catch (err) {
       handleCliError(err);
     }
@@ -166,7 +159,6 @@ export function createProgram(): Command {
       noVerify: options.verify === false,
       review: options.review !== false,
       ...(timeoutMs !== undefined ? { timeoutMs } : {}),
-      ...(retries !== undefined ? { rateLimitRetries: retries } : {}),
     }).catch(handleCliError);
   });
 

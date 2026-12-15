@@ -8,7 +8,6 @@ import type OpenAI from "openai";
 
 import type { AppConfig } from "@/config/types";
 import { GrcError } from "@/shared/errors";
-import { LLM_DEFAULT_RATE_LIMIT_RETRIES } from "@/shared/limits";
 import { createLogger } from "@/shared/logger";
 import { emitProgress } from "@/shared/progress";
 import { sleep } from "@/shared/time";
@@ -19,9 +18,9 @@ const log = createLogger("llm");
 
 /**
  * 传输层限流（429）/ 服务端错误（5xx）/ 超时 的最多退避重试次数，独立于格式校验重试。
- * 作为默认值；调用方可通过 config.rateLimitRetries 覆盖（I09）。
+ * 固定 5 次，不暴露为配置项（I09）：配合指数退避 1/2/4/8/8s，最坏累计等待约 23s。
  */
-export const MAX_RATE_LIMIT_RETRIES = LLM_DEFAULT_RATE_LIMIT_RETRIES;
+export const MAX_RATE_LIMIT_RETRIES = 5;
 
 const RATE_LIMIT_BASE_DELAY_MS = 1000;
 const RATE_LIMIT_MAX_DELAY_MS = 8000;
@@ -161,14 +160,13 @@ export async function callWithRateLimitRetry(
   temperatureOverride: number | undefined,
   label: string,
 ): Promise<string> {
-  const maxRetries = config.rateLimitRetries ?? MAX_RATE_LIMIT_RETRIES;
   let rateLimitAttempt = 0;
   for (;;) {
     try {
       return await chatCompletion(config, messages, temperatureOverride);
     } catch (err) {
       const klass = classifyTransportError(err);
-      if (!klass.retryable || rateLimitAttempt >= maxRetries) {
+      if (!klass.retryable || rateLimitAttempt >= MAX_RATE_LIMIT_RETRIES) {
         if (klass.rateLimited) {
           throw new GrcError(
             `请求过于频繁（${label}），请稍后重试或降低批量规模。`,
@@ -192,10 +190,10 @@ export async function callWithRateLimitRetry(
       rateLimitAttempt++;
       const delayMs = klass.retryAfterMs ?? backoffMs(rateLimitAttempt);
       log.debug(
-        `限流退避重试（第 ${rateLimitAttempt}/${maxRetries} 次），冷却 ${delayMs}ms`,
+        `限流退避重试（第 ${rateLimitAttempt}/${MAX_RATE_LIMIT_RETRIES} 次），冷却 ${delayMs}ms`,
       );
       emitProgress(
-        `  等待限流冷却 ${(delayMs / 1000).toFixed(0)} 秒（第 ${rateLimitAttempt}/${maxRetries} 次）...\n`,
+        `  等待限流冷却 ${(delayMs / 1000).toFixed(0)} 秒（第 ${rateLimitAttempt}/${MAX_RATE_LIMIT_RETRIES} 次）...\n`,
       );
       await sleep(delayMs);
     }

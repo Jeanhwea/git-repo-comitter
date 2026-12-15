@@ -173,20 +173,6 @@ describe("callWithValidation 限流退避", () => {
     expect(chat).toHaveBeenCalledTimes(MAX_RATE_LIMIT_RETRIES + 1);
   });
 
-  test("配置中的 rateLimitRetries 覆盖默认退避次数", async () => {
-    chat.mockRejectedValue(new APIConnectionTimeoutError());
-    const config = { ...baseConfig(), rateLimitRetries: 2 };
-    const p = callWithValidation(config, [], {
-      validate: () => ({ valid: true, value: "ok" }),
-      repairHint: () => "",
-    });
-    void p.catch(() => {});
-    await vi.runAllTimersAsync();
-    const err = await p.catch((e) => e);
-    expect((err as GrcError).code).toBe("LLM_FAILED");
-    expect(chat).toHaveBeenCalledTimes(3); // 首次 + 2 次退避
-  });
-
   test("5xx 退避后成功，不再暴露原始 SDK 错误", async () => {
     chat.mockRejectedValueOnce(makeError(503)).mockResolvedValueOnce("ok");
     const p = callWithValidation(baseConfig(), [], {

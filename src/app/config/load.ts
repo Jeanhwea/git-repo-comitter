@@ -49,11 +49,11 @@ async function offerRepair(userValue: number, limit: number): Promise<void> {
  * CLI 专用配置装载：读取 ~/.grc/config.json，对超限项告警并交互式修复输出额度。
  *
  * 与库路径的区别仅在于「允许副作用」：读全局文件、终端告警与提问都发生在这里。
- * @param overrides - CLI 选项覆盖值（--timeout-ms / --retries），优先级高于配置文件。
+ * @param overrides - CLI 选项覆盖值（--timeout-ms），优先级高于配置文件。
  * @throws 不抛配置相关错误；缺失字段由后续流程按错误码处理。
  */
 export async function loadCliConfig(
-  overrides: Partial<Pick<UserConfig, "timeoutMs" | "rateLimitRetries">> = {},
+  overrides: Partial<Pick<UserConfig, "timeoutMs">> = {},
 ): Promise<AppConfig> {
   const userConfig = loadUserConfigFile();
   const { outputExceeded, inputExceeded } = clampLlm(userConfig.llm);
@@ -73,9 +73,6 @@ export async function loadCliConfig(
     ...userConfig,
     ...(overrides.timeoutMs !== undefined
       ? { timeoutMs: overrides.timeoutMs }
-      : {}),
-    ...(overrides.rateLimitRetries !== undefined
-      ? { rateLimitRetries: overrides.rateLimitRetries }
       : {}),
   });
 }
