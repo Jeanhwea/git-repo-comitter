@@ -51,6 +51,21 @@ describe("图片语义门禁", () => {
     expect(validate("fix(images): 替换 banner.png").valid).toBe(true);
   });
 
+  test("重命名图片只写旧文件名也算定位成功", () => {
+    const validate = createImageAwareValidator([
+      {
+        path: "public/images/new-logo.png",
+        status: "renamed",
+        oldPath: "public/images/old-logo.png",
+      },
+    ]);
+    expect(
+      validate("refactor(images): 将 old-logo.png 更名为 new-logo.png").valid,
+    ).toBe(true);
+    // 新旧名称都不出现的重命名消息仍然被拒绝。
+    expect(validate("refactor(images): 重命名站点标识").valid).toBe(false);
+  });
+
   test("多图混合时任一地址被点出即通过", () => {
     const validate = createImageAwareValidator([
       { path: "public/images/banner.png", status: "modified" },

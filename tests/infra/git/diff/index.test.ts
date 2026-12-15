@@ -106,6 +106,18 @@ describe("getStagedCommitInput", () => {
     ]);
   });
 
+  test("子模块状态的图片路径按修改表述，不丢失清单项", () => {
+    // 防御映射：gitlink 实际不会带图片扩展名，但一旦发生也不得吞掉清单项。
+    useGit({
+      raw: () => rawEntry("160000", "160000", "M", ["vendor/theme.png"]),
+      numstat: () => numstatEntry("1", "1", ["vendor/theme.png"]),
+    });
+
+    expect(getStagedCommitInput().imageChanges).toEqual([
+      { path: "vendor/theme.png", status: "modified" },
+    ]);
+  });
+
   test("图片与文本混合时 diff 与清单同时保留", () => {
     useGit({
       raw: () =>
