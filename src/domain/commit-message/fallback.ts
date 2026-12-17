@@ -13,7 +13,11 @@
  * - 不依赖外部服务 → 不产生额外延迟
  * - 行宽约束与 checker.ts 一致 → 通过校验
  */
-import type { ChangeSet, FileChange } from "@/infra/git/changes";
+import {
+  type ChangeSet,
+  type FileChange,
+  isImagePath,
+} from "@/infra/git/changes";
 import { GrcError } from "@/shared/errors";
 import { MAX_BODY_LINE_LENGTH, MAX_HEADER_LENGTH } from "@/shared/limits";
 import { createLogger } from "@/shared/logger";
@@ -63,6 +67,8 @@ function buildBody(files: FileChange[]): string {
   for (const { label, items } of groups) {
     if (items.length === 0) continue;
     const names = items.map((f) => {
+      // I10：图片按资源类型标注，保证兜底消息也能定位到具体图片。
+      if (isImagePath(f.path)) return `${f.path} [图片]`;
       if (f.isBinary) return `${f.path} [二进制]`;
       if (label === "修改文件") {
         return `${f.path} (+${f.additions}/-${f.deletions})`;
@@ -136,23 +142,26 @@ function ensureCompliant(header: string, message: string): string {
  * @returns 合规的提交消息字符串；无法生成合规消息时抛 VALIDATION_FAILED。
  */
 export function generateFallbackMessage(changeSet: ChangeSet): string {
-  const { files } = changeSet;
+  const { files, imageFiles = [] } = changeSet;
+  // 图片清单是 files 的子集；即使上游传入不一致的变更集，也不能把含图片的
+  // 提交降级为「无实质变更」（I10）。
+  const effectiveFiles = files.length > 0 ? files : imageFiles;
 
   // 空变更处理
-  if (files.length === 0) {
+  if (effectiveFiles.length === 0) {
     return ensureCompliant("chore: 无实质变更", "chore: 无实质变更");
   }
 
-  const type = inferType(files);
-  const scope = inferScope(files);
-  const description = buildDescription(type, files);
+  const type = inferType(effectiveFiles);
+  const scope = inferScope(effectiveFiles);
+  const description = buildDescription(type, effectiveFiles);
 
   // 组装 header
   const scopePart = scope ? `(${scope})` : "";
   const header = truncateHeader(`${type}${scopePart}: ${description}`);
 
   // 组装 body
-  const bodyLines = buildBody(files);
+  const bodyLines = buildBody(effectiveFiles);
   const message = bodyLines ? `${header}\n\n${bodyLines}` : header;
 
   return ensureCompliant(header, message);

@@ -4,6 +4,9 @@
  * 职责只有编排：判断是否超预算、切块折叠、逐批生成、合并草稿。
  * token 预算计算已下沉到 infra/llm/budget（I06 的 P5），
  * 消息组装统一走 prompts.buildMessages，不再自行拼 system/user。
+ *
+ * I10：图片地址清单随整条链路下传——每个批次与合并阶段都携带同一份清单，
+ * 保证纯图片批次不会被判为无实质变更，最终消息也能定位到具体图片。
  */
 import type { AppConfig } from "@/config/types";
 import {
@@ -22,14 +25,15 @@ import {
   wrapDraft,
   wrapPartialDiff,
 } from "@/prompts";
+import { type CommitInput, normalizeCommitInput } from "@/shared/commit-input";
 import { GrcError } from "@/shared/errors";
 import { createLogger } from "@/shared/logger";
 import { emitProgress } from "@/shared/progress";
 import { formatElapsed, sleep } from "@/shared/time";
 import { estimateTokens } from "@/shared/tokens";
 
-import { validateCommitMessage } from "./checker";
 import { generateCommitMessage } from "./generator";
+import { createImageAwareValidator } from "./image-guard";
 
 const log = createLogger("batch");
 
@@ -43,16 +47,16 @@ export interface BatchResult {
 
 /**
  * 为其中一个批次生成草稿，后续由合并阶段汇总成一条提交信息。
- * @param diffContent - 该批次的 diff 文本。
+ * @param input - 该批次的 diff 文本与图片地址清单。
  * @param config - 完整配置，用于估算 token 预算与调用 LLM。
  */
 async function generateDraft(
-  diffContent: string,
+  input: CommitInput,
   config: AppConfig,
 ): Promise<string> {
-  const messages = buildMessages(partialCommitPrompt, diffContent);
+  const messages = buildMessages(partialCommitPrompt, input);
   log.trace(
-    `生成批次草稿，输入约 ${estimateTokens(wrapPartialDiff(diffContent))} tokens`,
+    `生成批次草稿，输入约 ${estimateTokens(wrapPartialDiff(input))} tokens`,
   );
   const t0 = performance.now();
   // 草稿与最终消息共用同一条限流退避链，避免 429 绕过保护直接冒泡。
@@ -72,16 +76,18 @@ async function generateDraft(
 }
 
 export async function generateCommitMessageBatched(
-  diff: string,
+  input: string | CommitInput,
   config: AppConfig,
 ): Promise<BatchResult> {
+  const commitInput = normalizeCommitInput(input);
+  const { diff, imageChanges } = commitInput;
   const limit = effectiveLimit(config, commitMessagePrompt.system);
   const diffTokens = estimateTokens(diff);
   log.debug(`开始生成：diff 约 ${diffTokens} tokens，单批上限 ${limit} tokens`);
 
   if (diffTokens <= limit) {
     log.debug("diff 未超出单批上限，直接生成");
-    const message = await generateCommitMessage(diff, config);
+    const message = await generateCommitMessage(commitInput, config);
     return { message, batchCount: 1 };
   }
 
@@ -90,7 +96,10 @@ export async function generateCommitMessageBatched(
   const collapsedTokens = estimateTokens(collapsedDiff);
   if (collapsedTokens <= limit) {
     log.debug(`合并大块后约 ${collapsedTokens} tokens，单批可容纳`);
-    const message = await generateCommitMessage(collapsedDiff, config);
+    const message = await generateCommitMessage(
+      { diff: collapsedDiff, imageChanges },
+      config,
+    );
     return { message, batchCount: 1 };
   }
 
@@ -102,16 +111,19 @@ export async function generateCommitMessageBatched(
   );
 
   const drafts: string[] = [];
-  for (const [i, batch] of batches.entries()) {
-    if (i > 0) await sleep(BATCH_MIN_INTERVAL_MS);
-    emitProgress(`  正在处理第 ${i + 1}/${batches.length} 批次...`);
-    const draft = await generateDraft(batch.content, config);
+  for (const [batchIndex, batch] of batches.entries()) {
+    if (batchIndex > 0) await sleep(BATCH_MIN_INTERVAL_MS);
+    emitProgress(`  正在处理第 ${batchIndex + 1}/${batches.length} 批次...`);
+    const draft = await generateDraft(
+      { diff: batch.content, imageChanges },
+      config,
+    );
     drafts.push(draft);
   }
 
   emitProgress(`  正在合并 ${batches.length} 个批次的提交信息...`);
   const fitted = fitDraftsWithinBudget(
-    drafts.map((draft, i) => wrapDraft(i + 1, draft)),
+    drafts.map((draft, index) => wrapDraft(index + 1, draft)),
     effectiveLimit(config, mergeCommitPrompt.system),
   );
   // 保留首尾草稿，中间省略；index 仍取原始批次号，便于模型对应上下文。
@@ -129,10 +141,11 @@ export async function generateCommitMessageBatched(
   const messages = buildMessages(mergeCommitPrompt, {
     drafts: kept,
     omittedDrafts: omitted,
+    imageChanges,
   });
   const message = await callWithValidation(config, messages, {
     label: "合并信息",
-    validate: validateCommitMessage,
+    validate: createImageAwareValidator(imageChanges),
     repairHint: commitMessageRepairHint,
   });
   return { message, batchCount: batches.length };

@@ -4,6 +4,7 @@
  */
 import { execGit } from "../executor";
 
+import { isImagePath } from "./image";
 import { getStagedFileStats } from "./staged-stats";
 import type { ChangeSet, FileChange } from "./types";
 
@@ -47,6 +48,7 @@ export function getStagedChangeSet(cwd?: string): ChangeSet {
     deletedFiles: files.filter((f) => f.status === "deleted"),
     submoduleFiles: files.filter((f) => f.status === "submodule"),
     binaryFiles: files.filter((f) => f.isBinary),
+    imageFiles: files.filter((f) => isImagePath(f.path)),
     hasStagedChanges: files.length > 0,
     hasUnstagedChanges: hasUnstagedChanges(cwd),
   };

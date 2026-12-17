@@ -10,6 +10,8 @@ vi.mock("@/infra/llm/transport/client", () => ({
   chatCompletion: vi.fn(),
 }));
 
+import { APIConnectionTimeoutError } from "openai";
+
 import type { AppConfig } from "@/config/types";
 import { GrcError } from "@/shared/errors";
 import { setProgressSink } from "@/shared/progress";
@@ -84,6 +86,18 @@ describe("classifyTransportError", () => {
       rateLimited: false,
     });
   });
+
+  test("SDK 真实超时错误（name=Error、无 status/code）-> 可重试（I09）", () => {
+    const err = new APIConnectionTimeoutError();
+    // 先锁定 SDK 错误形状，避免升级后用例失去意义。
+    expect(err.message).toBe("Request timed out.");
+    expect(err.name).toBe("Error");
+    expect(err.status).toBeUndefined();
+    expect(classifyTransportError(err)).toMatchObject({
+      retryable: true,
+      rateLimited: false,
+    });
+  });
 });
 
 describe("callWithValidation 限流退避", () => {
@@ -142,6 +156,20 @@ describe("callWithValidation 限流退避", () => {
     await vi.runAllTimersAsync();
     const err = await p.catch((e) => e);
     expect((err as GrcError).code).toBe("LLM_FAILED");
+    expect(chat).toHaveBeenCalledTimes(MAX_RATE_LIMIT_RETRIES + 1);
+  });
+
+  test("SDK 真实超时错误走退避重试，耗尽后抛 LLM_FAILED（I09）", async () => {
+    chat.mockRejectedValue(new APIConnectionTimeoutError());
+    const p = callWithValidation(baseConfig(), [], {
+      validate: () => ({ valid: true, value: "ok" }),
+      repairHint: () => "",
+    });
+    void p.catch(() => {});
+    await vi.runAllTimersAsync();
+    const err = await p.catch((e) => e);
+    expect((err as GrcError).code).toBe("LLM_FAILED");
+    expect((err as GrcError).message).toContain("已退避重试");
     expect(chat).toHaveBeenCalledTimes(MAX_RATE_LIMIT_RETRIES + 1);
   });
 

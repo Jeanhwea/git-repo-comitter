@@ -11,6 +11,13 @@ const state = vi.hoisted(() => ({
   fallback: vi.fn(),
   gitCommit: vi.fn(),
   isGitRepo: vi.fn(() => true),
+  stagedInput: {
+    diff: "diff --git a/x.ts b/x.ts\n+1",
+    imageChanges: [] as Array<{
+      path: string;
+      status: "added" | "modified" | "deleted" | "renamed";
+    }>,
+  },
   review: vi.fn(() => ({
     shouldCommit: true,
     suspiciousFiles: [],
@@ -34,6 +41,7 @@ vi.mock("@/infra/git/changes", () => ({
 }));
 vi.mock("@/infra/git/diff", () => ({
   getStagedDiff: vi.fn(() => "diff --git a/x.ts b/x.ts\n+1"),
+  getStagedCommitInput: vi.fn(() => state.stagedInput),
 }));
 vi.mock("@/infra/git/repo", () => ({
   isGitRepo: state.isGitRepo,
@@ -75,6 +83,10 @@ beforeEach(() => {
   state.isGitRepo.mockReturnValue(true);
   state.batched.mockResolvedValue({ message: GOOD, batchCount: 1 });
   state.fallback.mockReturnValue(GOOD);
+  state.stagedInput = {
+    diff: "diff --git a/x.ts b/x.ts\n+1",
+    imageChanges: [],
+  };
 });
 
 async function expectBlocked(request: Parameters<typeof executeCommit>[0]) {
@@ -126,6 +138,25 @@ describe("executeCommit 的提交前硬门禁", () => {
       onReview: () => true,
     });
     expect(state.review).toHaveBeenCalledTimes(1);
+  });
+
+  test("纯图片改动没有文本 diff 也不得返回 NO_CHANGES", async () => {
+    state.stagedInput = {
+      diff: "",
+      imageChanges: [{ path: "public/images/banner.png", status: "modified" }],
+    };
+    const outcome = await executeCommit({ config: config() });
+    expect(outcome.committed).toBe(true);
+    expect(state.batched).toHaveBeenCalledTimes(1);
+    expect(state.gitCommit).toHaveBeenCalledTimes(1);
+  });
+
+  test("变更集真正为空时才返回 NO_CHANGES", async () => {
+    state.stagedInput = { diff: "", imageChanges: [] };
+    const outcome = await executeCommit({ config: config() });
+    expect(outcome).toMatchObject({ committed: false, reason: "NO_CHANGES" });
+    expect(state.batched).not.toHaveBeenCalled();
+    expect(state.gitCommit).not.toHaveBeenCalled();
   });
 
   test("非 git 仓库在任何路径都先行中止", async () => {

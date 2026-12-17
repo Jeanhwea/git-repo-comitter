@@ -18,10 +18,12 @@ export interface CommitOptions {
   noVerify?: boolean;
   /** false 时跳过提交前审查门禁（--no-review，Q4）。 */
   review?: boolean;
+  /** CLI --timeout-ms 覆盖值（毫秒）。 */
+  timeoutMs?: number;
 }
 
 export async function runCommit(options: CommitOptions = {}): Promise<void> {
-  const config = await loadCliConfig();
+  const config = await loadCliConfig({ timeoutMs: options.timeoutMs });
   log.trace("已加载配置", {
     endpoint: config.endpoint,
     model: config.llm.model,
