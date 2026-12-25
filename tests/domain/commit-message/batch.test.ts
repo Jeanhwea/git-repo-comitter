@@ -104,6 +104,18 @@ beforeEach(() => {
 });
 
 describe("图片清单随分批链路下传（I10）", () => {
+  test("批量图片路径本身就超出预算时停止请求，交由原有规则降级", async () => {
+    const imageChanges = Array.from({ length: 30 }, (_, i) => ({
+      path: `public/images/${i}.png`,
+      status: "modified" as const,
+    }));
+    await expect(
+      generateCommitMessageBatched({ diff: "", imageChanges }, config()),
+    ).rejects.toMatchObject({ code: "LLM_FAILED" });
+    expect(state.partialUsers).toHaveLength(0);
+    expect(state.validatedUsers).toHaveLength(0);
+  });
+
   test("超预算分批时每个批次草稿都携带 image_changes 段", async () => {
     const result = await generateCommitMessageBatched(
       { diff: bigDiff(10), imageChanges: IMAGE_CHANGES },

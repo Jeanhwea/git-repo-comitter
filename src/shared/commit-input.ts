@@ -25,6 +25,26 @@ export interface ImageChange {
   oldPath?: string;
 }
 
+/** 资源清单是有效变更，即使没有文本补丁也要参与生成与校验。 */
+export const BULK_RESOURCE_HEADER = "=== 批量资源变更（仅显示文件名）===";
+
+/** 文本资源清单和图片清单共用变更类型与路径格式。 */
+const STATUS_LABEL: Record<ImageChangeStatus, string> = {
+  added: "新增",
+  modified: "修改",
+  deleted: "删除",
+  renamed: "重命名",
+};
+
+function displayPath(path: string): string {
+  return /[\t\r\n]/.test(path) ? JSON.stringify(path) : path;
+}
+
+export function formatResourceChange(change: ImageChange): string {
+  const source = change.oldPath ? `${displayPath(change.oldPath)} → ` : "";
+  return `${STATUS_LABEL[change.status]} ${source}${displayPath(change.path)}`;
+}
+
 /** 提交信息生成的完整输入：文本 diff + 图片地址清单。 */
 export interface CommitInput {
   /** 暂存区文本 diff（二进制内容已被剥离）。 */
