@@ -17,6 +17,16 @@ const LOCATABLE =
   "feat(images): 更新首页横幅与站点标识\n\n- 修改 public/images/banner.png 首页横幅图";
 
 describe("图片语义门禁", () => {
+  test("仅有批量资源清单时拒绝无实质变更，普通代码字符串不触发", () => {
+    const header = "=== 批量资源变更（仅显示文件名）===";
+    const list = `${header}\n  - 修改 Assets/hero.json`;
+    const validate = createImageAwareValidator([], list);
+    expect(validate("chore: 无实质变更").valid).toBe(false);
+    expect(validate("chore: 更新 hero.json 等角色资源").valid).toBe(true);
+    const code = createImageAwareValidator([], `+const h = "${header}"`);
+    expect(code("chore: 无实质变更").valid).toBe(true);
+  });
+
   test("无图片改动时退化为纯格式校验", () => {
     const validate = createImageAwareValidator([]);
     expect(validate(LOCATABLE).valid).toBe(true);

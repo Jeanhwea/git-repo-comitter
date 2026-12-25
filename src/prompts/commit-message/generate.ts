@@ -21,7 +21,7 @@ import { COMMIT_ROLE } from "../blocks/role";
 import { COMMIT_SAFETY } from "../blocks/safety";
 import type { PromptDefinition } from "../types";
 
-import { wrapDiff } from "./wrappers";
+import { IMAGE_CHANGES_NOTICE, wrapDiff } from "./wrappers";
 
 const COMMIT_SYSTEM_PROMPT = `${COMMIT_ROLE}
 
@@ -52,7 +52,7 @@ ${COMMIT_FORMAT_RULES}
 13. 输出必须是纯文本，禁止使用 emoji、Markdown 标题与加粗标记、代码块围栏。
 14. 只写 diff 与 image_changes 能明确支撑的内容，禁止推测未出现其中的动机、影响或尚未实现的计划。
 15. diff 为空、或仅含空白与格式噪音，且 user 消息中没有 image_changes 段时，必须按 output 节的兜底要求输出，禁止编造内容。
-16. 遇到二进制文件变更时（diff 中出现 Binary files ... differ，或出现「=== 二进制文件变更（仅显示文件名）===」段落），必须依据文件名与路径推断其意图，禁止尝试解析或描述二进制内容；同一文件已在 image_changes 段列出时，以该段的地址与变更类型为准。
+16. 批量资源变更清单和二进制文件变更均为有效变更。请按目录、后缀和操作归纳，点出代表性文件名，禁止逐项罗列、猜测文件内容或输出「无实质变更」。图片以 image_changes 段为准。
 17. 遇到「变更内容过大，已省略具体差异」的折叠说明时，必须只记录受影响的文件名，禁止杜撰具体改动，禁止把「变更内容过大」「已省略具体差异」等说明文字写入输出。
 18. 回退提交必须写成 revert: 原提交标题，并在脚注中用 Refs: 给出被回退的提交哈希。
 19. 一次只能输出一条提交信息，禁止输出多个候选或多个版本。
@@ -111,7 +111,7 @@ chore: 无实质变更
 输入含：
 
 <image_changes>
-以下图片资源变更是生成提交信息的必要输入：必须逐条依据这些仓库相对路径与变更类型生成提交信息，禁止输出「无实质变更」。
+${IMAGE_CHANGES_NOTICE}
   - 新增 docs/screenshots/intro.png
 </image_changes>
 

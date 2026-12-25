@@ -7,7 +7,7 @@
 基于大语言模型的 Git 提交信息生成工具。自动读取 Git 差异，调用 OpenAI 兼容 API 生成 [Conventional Commits](https://www.conventionalcommits.org/) 格式的提交信息并执行提交。
 
 ## 特性
-- **自动差异收集** — 自动检测暂存/未暂存的变更，合并为完整 diff 提交给 LLM
+- **自动差异收集** — 读取暂存区差异，生成提交信息时自动精简批量资源
 - **一站式配置** — 交互式初始化向导，配置持久化到 `~/.grc/config.json`
 - **中文提交信息** — 内置 Conventional Commits 中文 prompt，生成中文描述
 - **可作为库接入** — 除命令行外，也暴露稳定的编程 API，供其他工具直接调用
@@ -99,6 +99,12 @@ grc init
 
 CLI 选项：`--staged-only` 仅提交暂存区，`--no-verify` 跳过 Git Hook，`--no-review` 跳过提交前审查门禁。未配置 API Key 时自动使用规则化模式生成提交消息。
 
+### 批量资源
+
+同一后缀的图片或游戏资源达到 **20 个**时，`grc` 生成提交信息只传这些资源的相对路径和变更类型。源码保留具体差异。`.json`、`.plist` 仅统计资源目录中的文件，普通项目配置仍保留差异。
+
+这项优化自动生效，新增文件审查和实际提交范围保持不变。详见 [F10 批量资源文件仅传文件名](docs/feat/F10.批量资源文件仅传文件名.md)。
+
 ## 提交信息风格
 
 遵循 Conventional Commits 规范，中文描述。支持 `feat`、`fix`、`refactor`、`docs` 等类型，scope 可选，正文支持分条陈述。
@@ -149,7 +155,7 @@ gitCommit(message);
 | `generateCommitMessage(diff, config)` | 单批生成提交信息 |
 | `generateCommitMessageBatched(diff, config)` | 分批生成再合并，返回 `{ message, batchCount }` |
 | `validateCommitMessage(content)` | 按 Conventional Commits 约束校验一条提交信息 |
-| `getStagedDiff(cwd?)` | 取得暂存区 diff（已排除二进制内容） |
+| `getStagedDiff(cwd?)` | 取得暂存区 diff，二进制和批量资源只列文件名 |
 | `gitCommit(message, cwd?, noVerify?)` | 执行一次 `git commit`；`noVerify` 为 true 时跳过 Git Hook |
 | `runGrc({ argv? })` | 从 `git-repo-comitter/cli` 导入的 CLI 一键入口，供 Node 宿主嵌入 |
 | `resolveConfig(user?)` / `loadDefaultConfig()` / `loadUserConfigFile()` | 组装配置，纯函数、不产生副作用 |

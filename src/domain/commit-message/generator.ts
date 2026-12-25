@@ -22,7 +22,10 @@ export async function generateCommitMessage(
   const messages = buildMessages(commitMessagePrompt, commitInput);
   return callWithValidation(config, messages, {
     label: "提交信息",
-    validate: createImageAwareValidator(commitInput.imageChanges),
+    validate: createImageAwareValidator(
+      commitInput.imageChanges,
+      commitInput.diff,
+    ),
     repairHint: commitMessageRepairHint,
   });
 }
