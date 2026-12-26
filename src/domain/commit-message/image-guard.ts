@@ -1,5 +1,5 @@
 /**
- * 领域层 —— 图片改动的提交消息门禁（I10）。
+ * 领域层 —— 图片和批量资源改动的提交消息门禁（I10 / F10）。
  *
  * 纯图片提交的 diff 没有文本 hunk，模型容易命中提示词里的「无实质变更」兜底。
  * 格式校验器只判断 Conventional Commits 结构，无法识别这种语义误判：
@@ -9,7 +9,7 @@
  * 并要求消息至少出现一张图片的地址（或文件名），从而保证提交能定位到具体资源。
  * 失败原因随 callWithValidation 的修复提示回传，让模型据此重生成。
  */
-import type { ImageChange } from "@/shared/commit-input";
+import { BULK_RESOURCE_HEADER, type ImageChange } from "@/shared/commit-input";
 import type { ValidationOutcome } from "@/shared/validation";
 
 import { validateCommitMessage } from "./checker";
@@ -50,15 +50,30 @@ function referencesImage(
 
 /**
  * 构造带图片语义门禁的提交消息校验器。
- * @param imageChanges - 本次变更的图片清单；为空时退化为纯格式校验。
+ * @param imageChanges - 本次变更的图片清单。
+ * @param diff - 检查独立的资源清单，避免纯文本资源提交被判为无实质变更。
  */
 export function createImageAwareValidator(
   imageChanges: ImageChange[],
+  diff = "",
 ): (message: string) => ValidationOutcome<string> {
   return (message: string): ValidationOutcome<string> => {
     const outcome = validateCommitMessage(message);
     if (!outcome.valid) return outcome;
-    if (imageChanges.length === 0) return outcome;
+    if (imageChanges.length === 0) {
+      if (
+        isNoSubstantialChange(message) &&
+        (diff.startsWith(BULK_RESOURCE_HEADER) ||
+          diff.includes(`\n${BULK_RESOURCE_HEADER}`))
+      ) {
+        return {
+          valid: false,
+          reason:
+            "[F10] 批量资源清单属于有效变更，请根据路径和操作归纳，禁止输出「无实质变更」",
+        };
+      }
+      return outcome;
+    }
 
     if (isNoSubstantialChange(message)) {
       return {

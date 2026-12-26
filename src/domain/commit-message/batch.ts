@@ -20,6 +20,7 @@ import {
   buildMessages,
   commitMessagePrompt,
   commitMessageRepairHint,
+  imageChangeLines,
   mergeCommitPrompt,
   partialCommitPrompt,
   wrapDraft,
@@ -81,7 +82,16 @@ export async function generateCommitMessageBatched(
 ): Promise<BatchResult> {
   const commitInput = normalizeCommitInput(input);
   const { diff, imageChanges } = commitInput;
-  const limit = effectiveLimit(config, commitMessagePrompt.system);
+  // 每批和合并请求都带图片清单。固定标记由 framing 额度覆盖，路径长度单独扣减。
+  const imageTokens = estimateTokens(imageChangeLines(imageChanges));
+  const limit =
+    effectiveLimit(config, commitMessagePrompt.system) - imageTokens;
+  if (limit <= 0 && imageTokens > 0) {
+    throw new GrcError(
+      "图片文件名清单已超出单次请求的输入预算。",
+      "LLM_FAILED",
+    );
+  }
   const diffTokens = estimateTokens(diff);
   log.debug(`开始生成：diff 约 ${diffTokens} tokens，单批上限 ${limit} tokens`);
 
@@ -124,7 +134,7 @@ export async function generateCommitMessageBatched(
   emitProgress(`  正在合并 ${batches.length} 个批次的提交信息...`);
   const fitted = fitDraftsWithinBudget(
     drafts.map((draft, index) => wrapDraft(index + 1, draft)),
-    effectiveLimit(config, mergeCommitPrompt.system),
+    effectiveLimit(config, mergeCommitPrompt.system) - imageTokens,
   );
   // 保留首尾草稿，中间省略；index 仍取原始批次号，便于模型对应上下文。
   const kept = [...fitted.head, ...fitted.tail];
@@ -145,7 +155,7 @@ export async function generateCommitMessageBatched(
   });
   const message = await callWithValidation(config, messages, {
     label: "合并信息",
-    validate: createImageAwareValidator(imageChanges),
+    validate: createImageAwareValidator(imageChanges, diff),
     repairHint: commitMessageRepairHint,
   });
   return { message, batchCount: batches.length };

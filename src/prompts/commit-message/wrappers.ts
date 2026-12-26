@@ -8,22 +8,25 @@
 import {
   type CommitInput,
   type ImageChange,
+  formatResourceChange,
   normalizeCommitInput,
 } from "@/shared/commit-input";
 
 import { escapeXmlText } from "../escape";
 
-/** 图片变更类型在标记段中的中文表述。 */
-const STATUS_LABEL: Record<ImageChange["status"], string> = {
-  added: "新增",
-  modified: "修改",
-  deleted: "删除",
-  renamed: "重命名",
-};
-
 /** 图片清单段的引导语：声明必要输入身份与禁止兜底的硬约束。 */
-const IMAGE_CHANGES_NOTICE =
-  "以下图片资源变更是生成提交信息的必要输入：必须逐条依据这些仓库相对路径与变更类型生成提交信息，禁止输出「无实质变更」。";
+export const IMAGE_CHANGES_NOTICE =
+  "以下图片资源变更是生成提交信息的必要输入。请依据路径与变更类型归纳，至少点出一个具体文件名，禁止输出「无实质变更」。";
+
+/**
+ * 批量图片只在独立清单中出现，分批前也要为这些路径预留空间。
+ * @param imageChanges - 图片变更清单。
+ */
+export function imageChangeLines(imageChanges: ImageChange[]): string {
+  return imageChanges
+    .map((change) => `  - ${escapeXmlText(formatResourceChange(change))}`)
+    .join("\n");
+}
 
 /**
  * 构造图片地址清单标记段；没有图片改动时返回空串，不污染 user 消息。
@@ -32,12 +35,7 @@ const IMAGE_CHANGES_NOTICE =
  */
 export function wrapImageChanges(imageChanges: ImageChange[]): string {
   if (imageChanges.length === 0) return "";
-  const lines = imageChanges.map((change) => {
-    const source = change.oldPath ? `${change.oldPath} → ` : "";
-    const entry = `${STATUS_LABEL[change.status]} ${source}${change.path}`;
-    return `  - ${escapeXmlText(entry)}`;
-  });
-  return `<image_changes>\n${IMAGE_CHANGES_NOTICE}\n${lines.join("\n")}\n</image_changes>`;
+  return `<image_changes>\n${IMAGE_CHANGES_NOTICE}\n${imageChangeLines(imageChanges)}\n</image_changes>`;
 }
 
 /**
