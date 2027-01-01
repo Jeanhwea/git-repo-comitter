@@ -6,7 +6,7 @@
  *
  * 约束：本文件的 import 图不允许出现任何 Node 内置模块（fs / os / path / child_process）。
  * 纯核（prompts、校验、生成、分批、预算、重试）已就绪且零污染，
- * diff 由调用方（Rust / Node 侧）算好后以字符串传入（见 F07 目标场景）。
+ * 宿主可传入现成 diff，也可提供异步只读接口，交给 grc 筛选资源并组装输入。
  *
  * 消费方通过子路径导入：从 "git-repo-comitter/browser" 取所需符号。
  */
@@ -35,3 +35,12 @@ export {
   type UserConfig,
   type ValidationResult,
 } from "@/api/public";
+
+export {
+  prepareCommit,
+  type BrowserPrepareCommitRequest as PrepareCommitRequest,
+  type PreparedCommit,
+} from "@/domain/prepare-commit";
+export type { ReviewResult } from "@/domain/file-review/reviewer";
+export type { FileChange } from "@/infra/git/changes";
+export type { StagedReader } from "@/infra/git/staged-reader";

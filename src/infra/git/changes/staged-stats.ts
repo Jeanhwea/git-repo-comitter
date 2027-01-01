@@ -4,9 +4,11 @@
  * --raw 提供 XY 状态码与文件模式（用于区分 added/deleted/renamed/submodule），
  * --numstat 提供增删行数与二进制标记，两者按「变更后路径」关联。
  */
+import { GrcError } from "@/shared/errors";
+
 import { execGit } from "../executor";
 
-import type { ChangeStatus, StagedFileStat } from "./types";
+import type { ChangeStatus, FileChange, StagedFileStat } from "./types";
 
 /** git --raw 记录中的文件模式，gitlink（子模块）为 160000。 */
 const GITLINK_MODE = "160000";
@@ -44,6 +46,10 @@ export function getNumstatByPath(cwd?: string): Map<string, StagedFileStat> {
     allowFailure: true,
     cwd,
   });
+  return parseNumstat(output);
+}
+
+function parseNumstat(output: string): Map<string, StagedFileStat> {
   const byPath = new Map<string, StagedFileStat>();
   if (!output.trim()) return byPath;
 
@@ -113,6 +119,10 @@ function getStagedRawEntries(cwd?: string): StagedFileStat[] {
     allowFailure: true,
     cwd,
   });
+  return parseRaw(output);
+}
+
+function parseRaw(output: string): StagedFileStat[] {
   if (!output.trim()) return [];
 
   const headerPattern = /^:(\d{6}) (\d{6}) [0-9a-f]+ [0-9a-f]+ ([A-Z]\d*)$/;
@@ -177,10 +187,37 @@ export function getStagedFileStats(cwd?: string): StagedFileStat[] {
   const raw = getStagedRawEntries(cwd);
   if (raw.length === 0) return [];
   const numstat = getNumstatByPath(cwd);
+  return mergeStats(raw, numstat, false);
+}
+
+// WebView 直接回传 Git 的两个 NUL 分隔输出，不必在宿主重复解析路径和状态。
+export function parseStagedStats(raw: string, numstat: string): FileChange[] {
+  const entries = parseRaw(raw);
+  const stats = parseNumstat(numstat);
+  if (
+    !entries.length ||
+    !raw.endsWith("\0") ||
+    !numstat.endsWith("\0") ||
+    stats.size !== entries.length ||
+    entries.some((f) => !stats.has(f.path))
+  ) {
+    throw new GrcError("暂存文件清单不完整或统计与路径不一致。", "GIT_FAILED");
+  }
+  return mergeStats(entries, stats, true);
+}
+
+function mergeStats(
+  raw: StagedFileStat[],
+  numstat: Map<string, StagedFileStat>,
+  includeDeleted: boolean,
+): FileChange[] {
   return raw.map((entry) => {
     const stat = numstat.get(entry.path);
-    // 子模块与删除文件没有文本行数，保持 raw 的零值。
-    if (entry.status === "submodule" || entry.status === "deleted")
+    // 旧入口保留删除文件的零值。预览还需标记删除的二进制文件。
+    if (
+      entry.status === "submodule" ||
+      (!includeDeleted && entry.status === "deleted")
+    )
       return entry;
     return stat
       ? { ...entry, ...stat, status: entry.status, path: entry.path }

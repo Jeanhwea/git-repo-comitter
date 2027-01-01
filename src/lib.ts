@@ -13,10 +13,16 @@
  * - 不调用 process.exit，失败抛 GrcError，调用方按 code 分支处理。
  */
 
+import {
+  prepareCommit as prepare,
+  type PrepareCommitRequest,
+  type PreparedCommit,
+} from "@/domain/prepare-commit";
+import { nodeStagedReader } from "@/node/git/staged-reader";
 import { setupNodeGitExecutor } from "@/node/setup";
 
 // Node 入口：自动装配基于 child_process 的默认 git 执行器（F07）。
-// 浏览器 / WebView 入口不装配，由调用方通过 setGitExecutor 注入实现。
+// 浏览器 / WebView 入口由宿主按请求提供只读 StagedReader。
 setupNodeGitExecutor();
 
 // —— 两入口共享的公共契约（单一来源，见 src/api/public.ts）——
@@ -60,3 +66,17 @@ export {
 // —— git 基础设施（仅 Node 入口）——
 export { getStagedDiff } from "@/infra/git/diff";
 export { gitCommit } from "@/infra/git/repo";
+
+export type { PrepareCommitRequest, PreparedCommit };
+export type { ReviewResult } from "@/domain/file-review/reviewer";
+export type { FileChange } from "@/infra/git/changes";
+
+/**
+ * 从指定仓库的暂存区生成预览，不执行 git add 或 git commit。
+ * @param request - 仓库路径、可选模型配置与审查范围。
+ */
+export function prepareCommit(
+  request: PrepareCommitRequest,
+): Promise<PreparedCommit | null> {
+  return prepare({ ...request, reader: nodeStagedReader });
+}

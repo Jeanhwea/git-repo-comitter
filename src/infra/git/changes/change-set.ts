@@ -33,14 +33,13 @@ export function hasUnstagedChanges(cwd?: string): boolean {
  * @param cwd - 目标仓库路径，缺省为进程当前工作目录。
  */
 export function getStagedChangeSet(cwd?: string): ChangeSet {
-  const files: FileChange[] = getStagedFileStats(cwd).map((s) => ({
-    path: s.path,
-    status: s.status,
-    ...(s.oldPath !== undefined ? { oldPath: s.oldPath } : {}),
-    isBinary: s.isBinary,
-    additions: s.additions,
-    deletions: s.deletions,
-  }));
+  return buildChangeSet(getStagedFileStats(cwd), hasUnstagedChanges(cwd));
+}
+
+export function buildChangeSet(
+  files: FileChange[],
+  unstaged: boolean,
+): ChangeSet {
   return {
     files,
     newFiles: files.filter((f) => f.status === "added"),
@@ -50,6 +49,6 @@ export function getStagedChangeSet(cwd?: string): ChangeSet {
     binaryFiles: files.filter((f) => f.isBinary),
     imageFiles: files.filter((f) => isImagePath(f.path)),
     hasStagedChanges: files.length > 0,
-    hasUnstagedChanges: hasUnstagedChanges(cwd),
+    hasUnstagedChanges: unstaged,
   };
 }

@@ -111,7 +111,31 @@ CLI 选项：`--staged-only` 仅提交暂存区，`--no-verify` 跳过 Git Hook�
 
 ## 作为库使用
 
-除命令行外，grc 也可以作为库被其他代码调用：
+### 第三方接入
+
+| 场景 | Node 调用 | 行为 |
+|---|---|---|
+| 简单接入 | `await commit({ repoPath, config })` | 默认暂存并提交。只提交已选文件时加 `stagedOnly: true` |
+| 审查接入 | `await prepareCommit({ repoPath, config, review: true })` | 只读暂存区，返回文件清单、审查结论和草稿，最终提交由宿主控制 |
+| 本地预览 | `await prepareCommit({ repoPath })` | 本地整理差异并按规则起草，不调用模型 |
+
+```ts
+import { prepareCommit, resolveConfig } from "git-repo-comitter";
+
+const config = resolveConfig({ endpoint, apiKey, llm: { model } });
+const preview = await prepareCommit({ repoPath, config, review: true });
+if (preview?.status === "needs_review") {
+  console.log(preview.review.suspiciousFiles, preview.review.reason);
+} else if (preview) {
+  console.log(preview.files, preview.message);
+}
+```
+
+暂存区为空返回 `null`。省略 `review` 可直接起草，`true` 审查新增和重命名文件，也可传 `review: ["config/app.json"]` 只审查指定暂存文件。审查通过后仍按整个暂存区生成草稿。批量资源 JSON 自动整理成路径清单，仓库文件保持原样。
+
+WebView 通过 `git-repo-comitter/browser` 的 `prepareCommit({ repoPath, reader, config })` 接入。读取器只需在宿主平台层实现一次。详见 [F11 第三方仓库接入与 best-doc-mate 迁移方案](docs/feat/F11.第三方仓库接入.md)。
+
+### 直接提交
 
 ```ts
 import { commit, resolveConfig } from "git-repo-comitter";
@@ -151,6 +175,7 @@ gitCommit(message);
 
 | 导出 | 说明 |
 |------|------|
+| `prepareCommit(request)` | 只读预览暂存区，返回 `PreparedCommit` 或 `null`，支持指定文件审查 |
 | `commit(request)` | 完整流程：暂存 → 审查 → 生成提交信息 → 提交，返回结果对象 |
 | `generateCommitMessage(diff, config)` | 单批生成提交信息 |
 | `generateCommitMessageBatched(diff, config)` | 分批生成再合并，返回 `{ message, batchCount }` |
@@ -168,11 +193,11 @@ gitCommit(message);
 
 | 维度 | 命令行 | 库 |
 |------|--------|-----|
-| 配置 | 读取 `~/.grc/config.json`，缺失时提示 `grc init` | 必须显式传入 `config`，不读全局文件 |
+| 配置 | 读取 `~/.grc/config.json`，缺失时提示 `grc init` | `commit` 显式传入 `config`，`prepareCommit` 可省略。均不读全局文件 |
 | 输出 | 直接打印进度与结果 | 默认静默，需通过 `onProgress` / `setProgressSink` 接收 |
-| 交互 | 审查门禁默认开启，可用 `--no-review` 关闭 | 默认关闭；设置 `review: true` 并提供 `onReview` 才启用 |
+| 交互 | 审查门禁默认开启，可用 `--no-review` 关闭 | `commit` 需要 `review: true` 和 `onReview`，`prepareCommit` 直接返回审查结果 |
 | 失败 | 打印错误并以退出码结束进程 | 抛出 `GrcError`，由调用方按 `code` 分支处理 |
 
-浏览器场景从 `git-repo-comitter/browser` 导入（仅 ESM）：提供配置、生成、校验与横切能力，不暴露任何 git 读写 API，diff 由宿主侧计算后以字符串传入。
+浏览器场景从 `git-repo-comitter/browser` 导入（仅 ESM）：提供配置、生成、校验与横切能力，不暴露任何 git 读写 API，宿主可传入已有 diff 或为 `prepareCommit` 提供异步只读接口。
 
 > 命令行本身就是这套 API 的消费者：两者共用同一条提交流程与提交前校验门禁，不按 API Key 是否配置分叉行为。
