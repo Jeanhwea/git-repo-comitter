@@ -107,6 +107,30 @@ if (existsSync(entry)) {
     fail(`validateCommitMessage 调用抛错：${err?.message ?? err}`);
   }
 
+  // F11 只读预览必须使用宿主的读取器，不能依赖 Node 入口已装配的执行器。
+  try {
+    const preview = await mod.prepareCommit({
+      repoPath: "/example",
+      reader: {
+        readRaw: async () => ":000000 100644 0000000 1234567 A\0cover.png\0",
+        readNumstat: async () => "-\t-\tcover.png\0",
+        readPatch: async () => {
+          throw new Error("纯图片起草不应请求补丁");
+        },
+      },
+    });
+    if (
+      preview?.status === "ready" &&
+      preview.input.imageChanges[0]?.path === "cover.png"
+    ) {
+      pass("prepareCommit 可通过宿主读取器预览纯图片变更");
+    } else {
+      fail("prepareCommit 未返回图片清单");
+    }
+  } catch (err) {
+    fail(`prepareCommit 调用抛错：${err?.message ?? err}`);
+  }
+
   // git 相关符号不应出现在公共 API。
   const gitSymbols = [
     "getStagedDiff",

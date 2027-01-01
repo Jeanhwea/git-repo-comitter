@@ -35,7 +35,7 @@ export async function reviewNewFiles(
   const messages = buildMessages(reviewPrompt, fittedFiles);
 
   log.debug(
-    `开始审查 ${fittedFiles.length} 个新增文件，输入约 ${estimateTokens(wrapNewFiles(fittedFiles))} tokens`,
+    `开始审查 ${fittedFiles.length} 个待提交文件，输入约 ${estimateTokens(wrapNewFiles(fittedFiles))} tokens`,
   );
   const result = await callWithValidation<ReviewResult>(config, messages, {
     label: "审查结果",

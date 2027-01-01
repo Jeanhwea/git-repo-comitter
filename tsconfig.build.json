@@ -7,6 +7,11 @@
     "outDir": "./dist/types",
     "rootDir": "./src"
   },
+  "tsc-alias": {
+    "replacers": {
+      "declarations": { "enabled": true, "file": "./scripts/declaration-paths.mjs" }
+    }
+  },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist"]
 }
